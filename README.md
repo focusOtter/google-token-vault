@@ -6,6 +6,8 @@ A calm conversational assistant that reads Google Calendar and creates Gmail **d
 
 **Topics:** auth0, token-vault, nextjs, ai-sdk, google-calendar, gmail, neon, drizzle, vercel-ai-gateway
 
+For the customer-zero walkthrough, use [docs/getting-started.md](docs/getting-started.md).
+
 ![Architecture](docs/architecture.svg)
 
 Generate this diagram with `pnpm diagram`: `scripts/architecture.mjs` uses the Excalidraw npm package's `exportToSvg` for the diagram shapes, then adds accessible SVG text labels and writes `docs/architecture.svg`.
