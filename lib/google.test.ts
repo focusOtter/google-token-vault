@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TokenVaultError } from "@auth0/ai/interrupts";
 import { getAccessTokenFromTokenVault } from "@auth0/ai-vercel";
-import { createGmailDraft, listCalendarEvents } from "./google";
+import { createGmailDraft, formatEventTime, formatUserNow, listCalendarEvents } from "./google";
 
 vi.mock("@auth0/ai-vercel", () => ({ getAccessTokenFromTokenVault: vi.fn(() => "vault-token") }));
 const fetchMock = vi.fn();
@@ -50,6 +50,53 @@ describe("listCalendarEvents", () => {
   it("does not leak Google error response bodies", async () => {
     fetchMock.mockResolvedValue(new Response("private upstream details", { status: 500 }));
     await expect(listCalendarEvents({})).rejects.toThrow("Google API request failed (500)");
+  });
+  it("preserves event and calendar timezones in displayTime instead of relabeling offset times as UTC", async () => {
+    fetchMock.mockResolvedValue(Response.json({
+      timeZone: "America/New_York",
+      items: [
+        {
+          id: "evt-est",
+          summary: "CIBA Demo Approve",
+          start: { dateTime: "2026-12-03T04:00:00-05:00" },
+          end: { dateTime: "2026-12-03T04:45:00-05:00" },
+        },
+        {
+          id: "evt-chi",
+          summary: "Central Standup",
+          start: { dateTime: "2026-12-03T09:00:00-06:00", timeZone: "America/Chicago" },
+          end: { dateTime: "2026-12-03T09:30:00-06:00", timeZone: "America/Chicago" },
+        },
+      ],
+    }));
+    const result = await listCalendarEvents({ timeMin: "2026-12-02T00:00:00Z", timeMax: "2026-12-09T00:00:00Z" });
+    expect(result.timeZone).toBe("America/New_York");
+    expect(result.events[0].displayTime).toBe("Dec 3, 2026, 4:00 AM – 4:45 AM EST");
+    expect(result.events[0].displayTime).not.toContain("UTC");
+    expect(result.events[1].displayTime).toBe("Dec 3, 2026, 9:00 AM – 9:30 AM CST");
+  });
+  it("falls back to explicit UTC offset when no IANA timezone is provided", () => {
+    expect(formatEventTime(
+      { dateTime: "2026-12-03T04:00:00-05:00" },
+      { dateTime: "2026-12-03T04:45:00-05:00" },
+    )).toBe("Dec 3, 2026, 4:00 AM – 4:45 AM UTC-05:00");
+    expect(formatEventTime(
+      { dateTime: "2026-12-03T09:00:00Z" },
+      { dateTime: "2026-12-03T09:45:00Z" },
+    )).toBe("Dec 3, 2026, 9:00 AM – 9:45 AM UTC");
+    expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-04" })).toBe("2026-12-03 (All day)");
+    expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-06" })).toBe("2026-12-03 to 2026-12-05 (All day)");
+  });
+  it("formats Today in the user's timezone so relative dates like tomorrow stay local", () => {
+    const utcDec2 = new Date("2026-12-02T00:56:00Z");
+    const central = formatUserNow(utcDec2, "America/Chicago");
+    expect(central.timeZone).toBe("America/Chicago");
+    expect(central.formatted).toContain("Dec 1, 2026");
+    expect(central.formatted).toContain("CST");
+    expect(central.formatted).toContain("(America/Chicago)");
+    const fallback = formatUserNow(utcDec2, "Not/A_Zone");
+    expect(fallback.timeZone).toBe("UTC");
+    expect(fallback.formatted).toContain("Dec 2, 2026");
   });
 });
 describe("createGmailDraft", () => {

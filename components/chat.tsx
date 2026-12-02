@@ -44,7 +44,10 @@ export function Chat({ id, history, initialMessages, name }: { id: string; histo
     return (
     useChat({
       id, messages: initialMessages,
-      transport: new DefaultChatTransport({ api: "/api/chat" }),
+      transport: new DefaultChatTransport({
+        api: "/api/chat",
+        body: () => ({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      }),
       onError: handler(() => {}),
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     })
