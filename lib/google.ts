@@ -26,6 +26,76 @@ async function google(url: string, init?: RequestInit) {
   return response.json();
 }
 
+type CalendarDate = { dateTime?: string; date?: string; timeZone?: string };
+
+function parseOffsetMinutes(iso: string): { label: string; minutes: number } | null {
+  const match = iso.match(/(Z|[+-]\d{2}:\d{2})$/i);
+  if (!match) return null;
+  const raw = match[1].toUpperCase();
+  if (raw === "Z" || raw === "+00:00" || raw === "-00:00") return { label: "UTC", minutes: 0 };
+  const sign = raw[0] === "-" ? -1 : 1;
+  const [hours, mins] = raw.slice(1).split(":").map(Number);
+  return { label: `UTC${raw}`, minutes: sign * (hours * 60 + mins) };
+}
+
+function formatWithOffset(startIso: string, endIso?: string): string | undefined {
+  const offset = parseOffsetMinutes(startIso);
+  const startDate = new Date(startIso);
+  if (!offset || Number.isNaN(startDate.getTime())) return undefined;
+  const shiftedStart = new Date(startDate.getTime() + offset.minutes * 60000);
+  const dateFmt = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" });
+  const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", timeStyle: "short" });
+  const startDay = dateFmt.format(shiftedStart);
+  const startTime = timeFmt.format(shiftedStart);
+  if (endIso) {
+    const endDate = new Date(endIso);
+    if (!Number.isNaN(endDate.getTime())) {
+      const shiftedEnd = new Date(endDate.getTime() + offset.minutes * 60000);
+      const endDay = dateFmt.format(shiftedEnd);
+      const endTime = timeFmt.format(shiftedEnd);
+      return startDay === endDay
+        ? `${startDay}, ${startTime} – ${endTime} ${offset.label}`
+        : `${startDay}, ${startTime} – ${endDay}, ${endTime} ${offset.label}`;
+    }
+  }
+  return `${startDay}, ${startTime} ${offset.label}`;
+}
+
+export function formatEventTime(start?: CalendarDate, end?: CalendarDate, calendarTimeZone?: string): string | undefined {
+  if (start?.date) {
+    return end?.date && end.date !== start.date ? `${start.date} to ${end.date} (All day)` : `${start.date} (All day)`;
+  }
+  if (!start?.dateTime) return undefined;
+  const startDate = new Date(start.dateTime);
+  if (Number.isNaN(startDate.getTime())) return undefined;
+  const iana = start.timeZone || end?.timeZone || calendarTimeZone;
+  if (iana) {
+    try {
+      const dateFmt = new Intl.DateTimeFormat("en-US", { timeZone: iana, dateStyle: "medium" });
+      const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: iana, timeStyle: "short" });
+      const tzPart = new Intl.DateTimeFormat("en-US", { timeZone: iana, timeZoneName: "short" })
+        .formatToParts(startDate)
+        .find((p) => p.type === "timeZoneName")?.value ?? iana;
+      const startDay = dateFmt.format(startDate);
+      const startTime = timeFmt.format(startDate);
+      if (end?.dateTime) {
+        const endDate = new Date(end.dateTime);
+        if (!Number.isNaN(endDate.getTime())) {
+          const endDay = dateFmt.format(endDate);
+          const endTime = timeFmt.format(endDate);
+          return startDay === endDay
+            ? `${startDay}, ${startTime} – ${endTime} ${tzPart}`
+            : `${startDay}, ${startTime} – ${endDay}, ${endTime} ${tzPart}`;
+        }
+      }
+      return `${startDay}, ${startTime} ${tzPart}`;
+    } catch {
+      // Fall back to explicit offset formatting when IANA zone is invalid.
+    }
+  }
+  return formatWithOffset(start.dateTime, end?.dateTime);
+}
+
 export async function listCalendarEvents(input: z.infer<typeof calendarInput>) {
   const { timeMin, timeMax } = calendarInput.parse(input);
   const start = new Date(timeMin ?? Date.now());
@@ -36,11 +106,21 @@ export async function listCalendarEvents(input: z.infer<typeof calendarInput>) {
     singleEvents: "true", orderBy: "startTime", maxResults: "100",
   });
   const data = await google(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${query}`);
+  const calendarTimeZone: string | undefined = typeof data.timeZone === "string" && data.timeZone ? data.timeZone : undefined;
   return {
     count: (data.items ?? []).length,
-    events: (data.items ?? []).map((event: { id: string; summary?: string; start: unknown; end: unknown; htmlLink?: string }) => ({
-      id: event.id, summary: event.summary ?? "(Untitled)", start: event.start, end: event.end, url: event.htmlLink,
-    })),
+    ...(calendarTimeZone ? { timeZone: calendarTimeZone } : {}),
+    events: (data.items ?? []).map((event: { id: string; summary?: string; start?: CalendarDate; end?: CalendarDate; htmlLink?: string }) => {
+      const displayTime = formatEventTime(event.start, event.end, calendarTimeZone);
+      return {
+        id: event.id,
+        summary: event.summary ?? "(Untitled)",
+        start: event.start,
+        end: event.end,
+        ...(displayTime ? { displayTime } : {}),
+        url: event.htmlLink,
+      };
+    }),
     hasMore: Boolean(data.nextPageToken),
   };
 }
