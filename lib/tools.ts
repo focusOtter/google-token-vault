@@ -25,7 +25,7 @@ export function createTools() {
     inputSchema: calendarInput, execute: listCalendarEvents,
   })),
   createGmailDraft: withGoogle(tool({
-    description: "Create a Gmail draft only. Never sends mail. Ask for missing recipient, subject, or body before drafting.",
+    description: "Create a Gmail draft only. Never sends mail. Ask for missing recipient, subject, or body before drafting. The chat preview must match the exact saved body verbatim; never add unrequested placeholder sign-offs like '[Your Name]'.",
     inputSchema: draftInput, execute: createGmailDraft,
   })),
 };
