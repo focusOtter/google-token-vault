@@ -30,17 +30,17 @@ Exact assistant wording can vary because the chat is model-driven. QA should val
 Use this path for a quick QA pass. Use a private browser window if you want a clean session. Open the deployment under test: production, or the Vercel preview URL supplied with the pull request.
 
 1. Open the app and confirm that the signed-out landing page is visible.
-2. Select **Meet your assistant** or **Sign in**. Sign in with the designated test user. If Auth0 offers more than one connection, use the connection your team designated for the test account.
+2. Select **Meet your assistant** or **Sign in**. Orbit sends sign-in straight to the Google connection named in `AUTH0_GOOGLE_CONNECTION`, so sign in with the test Google account. Google's sign-in screens here are not Orbit's **Connect Google** consent; that comes later.
 3. Confirm that the assistant workspace opens. If the app asks you to sign in again for offline access, stop. Sign out and sign in again after the application configuration is fixed; Token Vault cannot use the session without an Auth0 refresh token.
 4. Select **Find your focus**, or type `What's on my calendar over the next seven days?`
-5. Confirm that the **Connect Google** card appears before calendar data is shown. Select **Connect Google**. Allow popups if the browser blocks the connection window.
+5. Confirm that the **Connect Google** card appears before calendar data is shown. Select **Connect Google**. Allow popups if the browser blocks the connection window. If calendar data appears without the card, the test user is already connected: record it, have the tenant owner delete that user's connected Google account in Auth0 and revoke Orbit's access in the Google account (Google lists it as `auth0.com`), then sign out and start again from step 1.
 6. Complete the Google consent flow with the test Google account. Approve both the Calendar and Gmail access requested by the connection.
 7. Return to the Orbit window. The popup should close and the interrupted calendar request should resume without retyping the prompt. Confirm that Orbit reports the calendar result and does not expose a token.
-8. Ask another calendar question, such as `What is on my calendar tomorrow?` Confirm that Orbit does not ask you to connect Google again.
-9. Select **Start with a draft**, or type `Help me draft an email. Ask me for the recipient and what I'd like to say.`
-10. Provide a test recipient, subject, and body when asked. Confirm that Orbit treats the result as a draft and does not claim that the email was sent.
+8. Ask another calendar question, such as `What is on my calendar tomorrow?` Confirm that Orbit does not ask you to connect Google again, that "tomorrow" is the day after today in your calendar's time zone, and that event times appear in the event's time zone (for example `2:15 PM CST`), not UTC.
+9. Select **New conversation**, then **Start with a draft**, or type `Help me draft an email. Ask me for the recipient and what I'd like to say.` in the current chat.
+10. Provide a test recipient, subject, and body when asked. Expand the **Gmail · draft only** tool row and confirm it reports `draft_created_not_sent`, and that Orbit treats the result as a draft and does not claim that the email was sent.
 11. Open Gmail as the same Google test account. Confirm that the message appears in **Drafts** with the expected recipient, subject, and body. Confirm that no matching message appears in **Sent**.
-12. Sign out and confirm that the app returns to the landing page.
+12. Sign out with the **↗** icon beside your name at the bottom of the sidebar, and confirm that the app returns to the landing page.
 
 If consent is cancelled, Orbit can ask again. That is expected. If consent succeeds but every Google request still fails, stop and check the connection scopes, Google API enablement, My Account API permission, and refresh token configuration in Part 2.
 
@@ -225,12 +225,12 @@ AUTH0_CLIENT_SECRET=your-client-secret
 AUTH0_GOOGLE_CONNECTION=google-token-vault
 AUTH0_SECRET=your-random-64-character-hex-secret
 APP_BASE_URL=http://localhost:3000
-DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 AI_GATEWAY_API_KEY=your-local-ai-gateway-key
 AI_MODEL=openai/gpt-4.1-mini
 ```
 
-`AUTH0_DOMAIN` is only the hostname. Do not include `https://` or a trailing slash. `AI_MODEL` is optional; omit it to use the default model.
+`AUTH0_DOMAIN` is only the hostname. Do not include `https://` or a trailing slash. Keep `DATABASE_URL` in double quotes: Neon connection strings contain `&`, which breaks the `source` step below if unquoted. `AI_MODEL` is optional; omit it to use the default model.
 
 ### Migrate and start
 
@@ -292,7 +292,7 @@ A passing customer-zero run means you can answer yes to all of these:
 - The first Google-dependent prompt asks the user to connect Google before returning Google data.
 - Google consent includes Calendar read access and Gmail compose access.
 - The popup closes and the interrupted tool resumes without retyping the prompt.
-- Orbit answers a Calendar question from the signed-in user's primary calendar.
+- Orbit answers a Calendar question from the signed-in user's primary calendar, with event times in the event's time zone rather than UTC.
 - A second Google request does not require another connection.
 - Orbit asks for missing draft details before creating a draft.
 - The Gmail tool reports `draft_created_not_sent`.
