@@ -84,7 +84,8 @@ describe("listCalendarEvents", () => {
       { dateTime: "2026-12-03T09:00:00Z" },
       { dateTime: "2026-12-03T09:45:00Z" },
     )).toBe("Dec 3, 2026, 9:00 AM – 9:45 AM UTC");
-    expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-04" })).toBe("2026-12-03 to 2026-12-04 (All day)");
+    expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-04" })).toBe("2026-12-03 (All day)");
+    expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-06" })).toBe("2026-12-03 to 2026-12-05 (All day)");
   });
 });
 describe("createGmailDraft", () => {

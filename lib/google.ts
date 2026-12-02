@@ -61,9 +61,20 @@ function formatWithOffset(startIso: string, endIso?: string): string | undefined
   return `${startDay}, ${startTime} ${offset.label}`;
 }
 
+function previousIsoDate(isoDate: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return undefined;
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function formatEventTime(start?: CalendarDate, end?: CalendarDate, calendarTimeZone?: string): string | undefined {
   if (start?.date) {
-    return end?.date && end.date !== start.date ? `${start.date} to ${end.date} (All day)` : `${start.date} (All day)`;
+    const inclusiveEnd = end?.date ? previousIsoDate(end.date) : undefined;
+    return inclusiveEnd && inclusiveEnd > start.date
+      ? `${start.date} to ${inclusiveEnd} (All day)`
+      : `${start.date} (All day)`;
   }
   if (!start?.dateTime) return undefined;
   const startDate = new Date(start.dateTime);
