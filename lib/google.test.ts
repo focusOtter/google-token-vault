@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TokenVaultError } from "@auth0/ai/interrupts";
 import { getAccessTokenFromTokenVault } from "@auth0/ai-vercel";
-import { createGmailDraft, formatEventTime, listCalendarEvents } from "./google";
+import { createGmailDraft, formatEventTime, formatUserNow, listCalendarEvents } from "./google";
 
 vi.mock("@auth0/ai-vercel", () => ({ getAccessTokenFromTokenVault: vi.fn(() => "vault-token") }));
 const fetchMock = vi.fn();
@@ -86,6 +86,17 @@ describe("listCalendarEvents", () => {
     )).toBe("Dec 3, 2026, 9:00 AM – 9:45 AM UTC");
     expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-04" })).toBe("2026-12-03 (All day)");
     expect(formatEventTime({ date: "2026-12-03" }, { date: "2026-12-06" })).toBe("2026-12-03 to 2026-12-05 (All day)");
+  });
+  it("formats Today in the user's timezone so relative dates like tomorrow stay local", () => {
+    const utcDec2 = new Date("2026-12-02T00:56:00Z");
+    const central = formatUserNow(utcDec2, "America/Chicago");
+    expect(central.timeZone).toBe("America/Chicago");
+    expect(central.formatted).toContain("Dec 1, 2026");
+    expect(central.formatted).toContain("CST");
+    expect(central.formatted).toContain("(America/Chicago)");
+    const fallback = formatUserNow(utcDec2, "Not/A_Zone");
+    expect(fallback.timeZone).toBe("UTC");
+    expect(fallback.formatted).toContain("Dec 2, 2026");
   });
 });
 describe("createGmailDraft", () => {

@@ -107,6 +107,29 @@ export function formatEventTime(start?: CalendarDate, end?: CalendarDate, calend
   return formatWithOffset(start.dateTime, end?.dateTime);
 }
 
+export function formatUserNow(now: Date, timeZone?: string): { timeZone: string; formatted: string } {
+  let resolved = "UTC";
+  if (timeZone) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone });
+      resolved = timeZone;
+    } catch {
+      resolved = "UTC";
+    }
+  }
+  const formatted = new Intl.DateTimeFormat("en-US", {
+    timeZone: resolved,
+    weekday: "long",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(now);
+  return { timeZone: resolved, formatted: `${formatted} (${resolved})` };
+}
+
 export async function listCalendarEvents(input: z.infer<typeof calendarInput>) {
   const { timeMin, timeMax } = calendarInput.parse(input);
   const start = new Date(timeMin ?? Date.now());
