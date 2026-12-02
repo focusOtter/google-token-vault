@@ -33,16 +33,20 @@ openssl rand -hex 32 # use as AUTH0_SECRET
 
 ### Auth0 application
 
-Create a **Regular Web Application** using client-secret authentication. Configure:
+Create a **Regular Web Application** using client-secret authentication. Open the application's **URLs** tab and configure:
 
 | Setting | Local value |
 | --- | --- |
 | Allowed Callback URLs | `http://localhost:3000/auth/callback` |
 | Allowed Logout URLs | `http://localhost:3000` |
 | Allowed Web Origins | `http://localhost:3000` |
-| Grant types | Authorization Code, Refresh Token, **Token Vault** (`urn:auth0:params:oauth:grant-type:token-exchange:federated-connection-access-token`) |
 
-Enable **Token Vault / Connected Accounts** in your tenant. Authorize the application for the **Auth0 My Account API**, including **`create:me:connected_accounts`**, used internally by the SDK's connect-account flow. No Management API token is needed. This sample does not list/delete connected accounts and does not request those My Account scopes.
+Then configure grants, refresh tokens, and API access:
+
+1. Under **Settings → Advanced Settings → Grant Types**, enable **Authorization Code**, **Refresh Token**, and **Token Vault** (`urn:auth0:params:oauth:grant-type:token-exchange:federated-connection-access-token`), then save.
+2. Under **Settings → Refresh Token Expiration**, enable **Set Idle Refresh Token Lifetime** and **Set Maximum Refresh Token Lifetime** (keeping **Allow Refresh Token Rotation** off), and save. Under **Multi-Resource Refresh Token**, click **Edit Configuration**, enable **Auth0 My Account API**, and save.
+3. Under the app's **API Access** tab, click **Edit** on **Auth0 My Account API** (`https://YOUR_AUTH0_DOMAIN/me/`), grant **`create:me:connected_accounts`** under **User-Delegated Access**, and save. No Management API token is needed. This sample does not list/delete connected accounts and does not request those My Account scopes.
+4. Under the app's **Connections** tab, keep only the connections your users need enabled (new Auth0 applications enable all tenant connections by default).
 
 `enableConnectAccountEndpoint: true` mounts `/auth/connect` through middleware. The SDK obtains its My Account API access token internally. Login requests `openid profile email offline_access`; the session **must contain an Auth0 refresh token**. Enable offline access in the applicable API/connection configuration and re-login after changing grants/scopes. Do not set a Google audience at login: Google tokens come from Token Vault.
 
@@ -51,10 +55,10 @@ Enable **Token Vault / Connected Accounts** in your tenant. Authorize the applic
 1. Create a Google Cloud OAuth web client. Enable **Google Calendar API** and **Gmail API**. Configure Google's consent screen; for a testing app add your account as a test user. Production use of Gmail's restricted scopes requires Google's verification/security requirements.
 2. Use your **own Google client ID and secret**, not Auth0 development keys. Google's authorized redirect URI must match the callback displayed by the Auth0 connection, usually `https://YOUR_AUTH0_DOMAIN/login/callback`.
 3. Enable a Google social connection for this Auth0 application. The default name is **`google-oauth2`**; set `AUTH0_GOOGLE_CONNECTION` to use a dedicated connection (for example, `google-token-vault`) without changing a shared demo connection.
-4. Enable **Token Vault** on the connection and **Offline Access in Connection Permissions** (required by Connected Accounts). Allow both scopes:
+4. On the connection's **Settings** tab, set **Purpose** to **Authentication and Connected Accounts for Token Vault** (or **Connected Accounts for Token Vault**), enable **Offline Access** (required by Connected Accounts), and allow both scopes:
    - `https://www.googleapis.com/auth/calendar.events.readonly`
    - `https://www.googleapis.com/auth/gmail.compose`
-5. The popup requests both scopes with `access_type=offline` and `prompt=consent`. Approve both. Login may use any enabled connection; Google is connected on demand.
+5. The popup requests both scopes with `prompt=consent`. Approve both. Login may use any enabled connection; Google is connected on demand.
 
 See [SDK Connected Accounts](https://github.com/auth0/nextjs-auth0/blob/main/EXAMPLES.md#connected-accounts) and [Auth0 AI samples](https://github.com/auth0-samples/auth0-ai-samples/tree/main/call-apis-on-users-behalf/others-api/vercel-ai-next-js). If My Account API or the Token Vault grant is unavailable, enable the tenant feature first; legacy federated APIs are not a fallback.
 
